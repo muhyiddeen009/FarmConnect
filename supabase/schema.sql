@@ -16,20 +16,32 @@ drop policy if exists "Farmers can read their own workspace" on public.farm_work
 create policy "Farmers can read their own workspace"
   on public.farm_workspaces for select
   to authenticated
-  using ((select auth.uid()) = user_id);
+  using (
+    (select auth.uid()) = user_id
+    and (select auth.jwt() ->> 'aal') = 'aal2'
+  );
 
 drop policy if exists "Farmers can create their own workspace" on public.farm_workspaces;
 create policy "Farmers can create their own workspace"
   on public.farm_workspaces for insert
   to authenticated
-  with check ((select auth.uid()) = user_id);
+  with check (
+    (select auth.uid()) = user_id
+    and (select auth.jwt() ->> 'aal') = 'aal2'
+  );
 
 drop policy if exists "Farmers can update their own workspace" on public.farm_workspaces;
 create policy "Farmers can update their own workspace"
   on public.farm_workspaces for update
   to authenticated
-  using ((select auth.uid()) = user_id)
-  with check ((select auth.uid()) = user_id);
+  using (
+    (select auth.uid()) = user_id
+    and (select auth.jwt() ->> 'aal') = 'aal2'
+  )
+  with check (
+    (select auth.uid()) = user_id
+    and (select auth.jwt() ->> 'aal') = 'aal2'
+  );
 
 grant select, insert, update on public.farm_workspaces to authenticated;
 

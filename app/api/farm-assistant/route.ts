@@ -29,6 +29,10 @@ export async function POST(request: Request) {
   if (authError || !authData.user) {
     return NextResponse.json({ error: "Sign in to use the farm assistant." }, { status: 401 });
   }
+  const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (assuranceError || assurance.currentLevel !== "aal2") {
+    return NextResponse.json({ error: "Verify your authenticator code before using the farm assistant." }, { status: 403 });
+  }
 
   let body: unknown;
   try {

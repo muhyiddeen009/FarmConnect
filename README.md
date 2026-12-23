@@ -22,10 +22,10 @@ Open [http://localhost:3000](http://localhost:3000).
 1. Create a Supabase project and copy its project URL and publishable (or legacy anon) key into `.env.local`.
 2. Open the Supabase SQL Editor and run [`supabase/schema.sql`](supabase/schema.sql) to create the private workspace table and row-level security policies.
 3. Enable **Realtime** for the `farm_workspaces` table if the project does not enable it through the schema script.
-4. Configure email authentication in Supabase. Email confirmation may be enabled; in that case, confirm your address before signing in.
-5. Restart the Next.js server after changing `.env.local`, then open `/farmer` and create an account.
+4. Configure email authentication and enable TOTP authenticator factors in Supabase Auth settings. Email confirmation may be enabled; in that case, confirm your address before signing in.
+5. Restart the Next.js server after changing `.env.local`, then open `/farmer` and create an account. New and returning accounts must enroll or verify an authenticator app before accessing the workspace.
 
-The authenticated workspace is saved in Supabase and updates live across signed-in devices. Supabase row-level security restricts each account to its own workspace. Without Supabase environment variables, the app remains in local demo mode and does not sync. The first signed-in account may import existing browser demo data once.
+The authenticated workspace is saved in Supabase and updates live across signed-in devices. Supabase row-level security restricts each account to its own workspace and requires an `aal2` (MFA-verified) session. TOTP two-factor authentication is required by the app: new accounts enroll an authenticator app, and returning accounts verify a fresh code at sign-in. Without Supabase environment variables, the app remains in local demo mode and does not sync. The first signed-in account may import existing browser demo data once.
 
 The AI assistant is available in the farmer workspace under **AI assistant** and uses the signed-in farmer's database workspace. Its OpenAI API key is read only by the server; never put it in client-side code or commit `.env.local`. OpenAI may charge for API usage. Add production-grade rate limiting and appropriate account protections before exposing this MVP publicly.
 

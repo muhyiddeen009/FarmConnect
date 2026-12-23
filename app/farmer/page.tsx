@@ -39,11 +39,12 @@ type WorkspaceData = {
   orders: FarmOrder[];
 };
 
-type Tab = "Overview" | "Crops" | "Inventory" | "Orders" | "Finances" | "AI assistant";
+type Tab = "Overview" | "Crops" | "Inventory" | "Orders" | "Finances" | "AI assistant" | "Security";
 type ChatMessage = { role: "user" | "assistant"; content: string };
+type MfaStage = "loading" | "setup" | "challenge" | "ready" | "error";
 
 const storageKey = "farmconnect-farmer-workspace-v1";
-const tabs: Tab[] = ["Overview", "Crops", "Inventory", "Orders", "Finances", "AI assistant"];
+const tabs: Tab[] = ["Overview", "Crops", "Inventory", "Orders", "Finances", "AI assistant", "Security"];
 
 const startingData: WorkspaceData = {
   crops: [
@@ -128,6 +129,13 @@ export default function FarmerWorkspace() {
   const [authPassword, setAuthPassword] = useState("");
   const [authMessage, setAuthMessage] = useState("");
   const [authError, setAuthError] = useState("");
+  const [mfaStage, setMfaStage] = useState<MfaStage>("loading");
+  const [mfaFactorId, setMfaFactorId] = useState("");
+  const [mfaQrCode, setMfaQrCode] = useState("");
+  const [mfaSecret, setMfaSecret] = useState("");
+  const [mfaCode, setMfaCode] = useState("");
+  const [mfaError, setMfaError] = useState("");
+  const [mfaBusy, setMfaBusy] = useState(false);
   const [syncStatus, setSyncStatus] = useState<"loading" | "saving" | "synced" | "error" | "local">("loading");
   const [showCropForm, setShowCropForm] = useState(false);
   const [showStockForm, setShowStockForm] = useState(false);
@@ -157,6 +165,7 @@ export default function FarmerWorkspace() {
       setSyncStatus("local");
       setReady(true);
       setAuthLoading(false);
+      setMfaStage("ready");
       return;
     }
 
@@ -191,6 +200,53 @@ export default function FarmerWorkspace() {
   useEffect(() => {
     const client = supabase;
     if (!client || !user) return;
+    let active = true;
+
+    async function prepareMfa(client: NonNullable<typeof supabase>) {
+      setMfaStage("loading");
+      setMfaError("");
+      try {
+        const { data: assurance, error: assuranceError } = await client.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (!active) return;
+        if (assuranceError) throw assuranceError;
+        if (assurance.currentLevel === "aal2") {
+          setMfaStage("ready");
+          return;
+        }
+
+        const { data: factors, error: factorsError } = await client.auth.mfa.listFactors();
+        if (!active) return;
+        if (factorsError) throw factorsError;
+
+        const verifiedFactor = factors.totp[0];
+        if (verifiedFactor) {
+          setMfaFactorId(verifiedFactor.id);
+          setMfaQrCode("");
+          setMfaSecret("");
+          setMfaStage("challenge");
+          return;
+        }
+
+        setMfaFactorId("");
+        setMfaQrCode("");
+        setMfaSecret("");
+        setMfaStage("setup");
+      } catch (error) {
+        if (!active) return;
+        setMfaError(error instanceof Error ? error.message : "Could not check your two-factor setup.");
+        setMfaStage("error");
+      }
+    }
+
+    void prepareMfa(client);
+    return () => {
+      active = false;
+    };
+  }, [supabase, user]);
+
+  useEffect(() => {
+    const client = supabase;
+    if (!client || !user || mfaStage !== "ready") return;
     let active = true;
     setReady(false);
     setSyncStatus("loading");
@@ -262,7 +318,6 @@ export default function FarmerWorkspace() {
             setStorageNotice("Live sync connection was interrupted. Changes will still be saved when the connection returns.");
           }
         });
-
     }
 
     let channel: ReturnType<NonNullable<typeof supabase>["channel"]> | undefined;
@@ -272,7 +327,7 @@ export default function FarmerWorkspace() {
       active = false;
       if (channel) void client.removeChannel(channel);
     };
-  }, [supabase, user]);
+  }, [supabase, user, mfaStage]);
 
   useEffect(() => {
     if (!ready) return;
@@ -385,6 +440,61 @@ export default function FarmerWorkspace() {
     }
   }
 
+  async function beginMfaEnrollment() {
+    const client = supabase;
+    if (!client || mfaBusy) return;
+    setMfaBusy(true);
+    setMfaError("");
+    try {
+      const { data: factors, error: factorsError } = await client.auth.mfa.listFactors();
+      if (factorsError) throw factorsError;
+      for (const factor of factors.all.filter((candidate) => candidate.factor_type === "totp" && candidate.status === "unverified")) {
+        const { error } = await client.auth.mfa.unenroll({ factorId: factor.id });
+        if (error) throw error;
+      }
+
+      const { data: enrollment, error: enrollmentError } = await client.auth.mfa.enroll({
+        factorType: "totp",
+        friendlyName: "FarmConnect authenticator",
+        issuer: "FarmConnect",
+      });
+      if (enrollmentError) throw enrollmentError;
+
+      setMfaFactorId(enrollment.id);
+      setMfaQrCode(enrollment.totp.qr_code);
+      setMfaSecret(enrollment.totp.secret);
+    } catch (error) {
+      setMfaError(error instanceof Error ? error.message : "Could not start authenticator setup.");
+    } finally {
+      setMfaBusy(false);
+    }
+  }
+
+  async function verifyMfa(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const client = supabase;
+    if (!client || !mfaFactorId || mfaBusy) return;
+    const code = mfaCode.replace(/\s/g, "");
+    if (!/^\d{6}$/.test(code)) {
+      setMfaError("Enter the six-digit code from your authenticator app.");
+      return;
+    }
+
+    setMfaBusy(true);
+    setMfaError("");
+    try {
+      const { error } = await client.auth.mfa.challengeAndVerify({ factorId: mfaFactorId, code });
+      if (error) throw error;
+      setMfaCode("");
+      setReady(false);
+      setMfaStage("ready");
+    } catch (error) {
+      setMfaError(error instanceof Error ? error.message : "Could not verify the authenticator code.");
+    } finally {
+      setMfaBusy(false);
+    }
+  }
+
   async function signOut() {
     if (!supabase) return;
     const { error } = await supabase.auth.signOut();
@@ -456,6 +566,37 @@ export default function FarmerWorkspace() {
   }
 
   if (supabase && user && !ready) {
+    if (mfaStage === "loading" || mfaStage === "ready") {
+      return <main className="farmer-auth-page"><section className="farmer-auth-card"><span className="brand-mark" aria-hidden="true">f</span><p>{mfaStage === "ready" ? "Loading your synced farm workspace…" : "Preparing secure sign-in…"}</p>{storageNotice && <p className="farmer-auth-error" role="alert">{storageNotice}</p>}</section></main>;
+    }
+
+    if (mfaStage === "setup" || mfaStage === "challenge" || mfaStage === "error") {
+      return (
+        <main className="farmer-auth-page">
+          <section className="farmer-auth-card mfa-card">
+            <a className="brand farmer-auth-brand" href="/"><span className="brand-mark" aria-hidden="true">f</span><span>farm<span className="brand-light">connect</span></span></a>
+            <div className="eyebrow"><span className="eyebrow-dot" /> TWO-FACTOR SECURITY</div>
+            <h1>{mfaStage === "setup" ? "Secure your account." : mfaStage === "challenge" ? "Verify it’s you." : "Security check needed."}</h1>
+            {mfaStage === "setup" && <>
+              <p className="farmer-auth-copy">{mfaFactorId ? "Scan this QR code with an authenticator app, then enter the app’s six-digit code." : "FarmConnect requires an authenticator app for account and farm-data protection. Set it up to continue."}</p>
+              {mfaQrCode && <img className="mfa-qr-code" src={mfaQrCode} alt="Authenticator setup QR code" />}
+              {mfaSecret && <><label className="mfa-secret-label">Can’t scan? Enter this setup key in your authenticator app.</label><code className="mfa-secret">{mfaSecret}</code></>}
+            </>}
+            {mfaStage === "challenge" && <p className="farmer-auth-copy">Enter the current six-digit code from your authenticator app to continue.</p>}
+            {mfaStage === "error" && <p className="farmer-auth-copy">Couldn’t prepare two-factor authentication. Try again, or contact the project administrator.</p>}
+            {mfaStage === "setup" && !mfaFactorId && <button className="farmer-action mfa-start" type="button" onClick={beginMfaEnrollment} disabled={mfaBusy}>{mfaBusy ? "Preparing authenticator…" : "Set up authenticator"}</button>}
+            {(mfaStage === "challenge" || (mfaStage === "setup" && mfaFactorId)) && <form className="farmer-auth-form mfa-verify-form" onSubmit={verifyMfa}>
+              <label>Authenticator code<input required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,8}" maxLength={8} value={mfaCode} onChange={(event) => setMfaCode(event.target.value)} placeholder="000000" /></label>
+              {mfaError && <p className="farmer-auth-error" role="alert">{mfaError}</p>}
+              <button className="farmer-action" type="submit" disabled={mfaBusy}>{mfaBusy ? "Verifying…" : mfaStage === "setup" ? "Verify and enable" : "Verify and continue"}</button>
+            </form>}
+            {mfaStage === "error" && <><p className="farmer-auth-error" role="alert">{mfaError}</p><button className="farmer-auth-switch" onClick={() => window.location.reload()}>Retry security setup</button></>}
+            <button className="farmer-auth-switch" onClick={signOut}>Sign out</button>
+          </section>
+        </main>
+      );
+    }
+
     return <main className="farmer-auth-page"><section className="farmer-auth-card"><span className="brand-mark" aria-hidden="true">f</span><p>Loading your synced farm workspace…</p>{storageNotice && <p className="farmer-auth-error" role="alert">{storageNotice}</p>}</section></main>;
   }
 
@@ -468,14 +609,14 @@ export default function FarmerWorkspace() {
         </a>
         <div className="workspace-label">FARMER WORKSPACE</div>
         <nav className="farmer-nav" aria-label="Farmer workspace">
-          {tabs.map((tab) => (
+          {tabs.filter((tab) => tab !== "Security" || supabase).map((tab) => (
             <button
               key={tab}
               className={activeTab === tab ? "farmer-nav-link selected" : "farmer-nav-link"}
               onClick={() => setActiveTab(tab)}
               aria-current={activeTab === tab ? "page" : undefined}
             >
-              <span className="farmer-nav-icon" aria-hidden="true">{tab === "Overview" ? "⌂" : tab === "Crops" ? "✳" : tab === "Inventory" ? "▤" : tab === "Orders" ? "⇄" : tab === "Finances" ? "◷" : "✧"}</span>
+              <span className="farmer-nav-icon" aria-hidden="true">{tab === "Overview" ? "⌂" : tab === "Crops" ? "✳" : tab === "Inventory" ? "▤" : tab === "Orders" ? "⇄" : tab === "Finances" ? "◷" : tab === "AI assistant" ? "✧" : "⌑"}</span>
               {tab}
             </button>
           ))}
@@ -599,6 +740,14 @@ export default function FarmerWorkspace() {
                 <textarea id="assistant-question" rows={2} maxLength={2000} value={chatInput} onChange={(event) => setChatInput(event.target.value)} placeholder="Ask a question about your farm..." disabled={assistantLoading} />
                 <div><small>Your farm data is sent to OpenAI to answer your question.</small><button className="farmer-action" type="submit" disabled={assistantLoading || !chatInput.trim()}>{assistantLoading ? "Thinking…" : "Ask assistant"} <span aria-hidden="true">↗</span></button></div>
               </form>
+            </section>
+          )}
+
+          {activeTab === "Security" && supabase && (
+            <section className="farmer-panel full-panel security-panel">
+              <div className="farmer-panel-heading"><div><h2>Account security</h2><p>Protecting your account keeps your farm workspace private.</p></div><span className="status-chip status-in-stock">Two-factor required</span></div>
+              <div className="security-status"><span aria-hidden="true">✓</span><div><strong>Authenticator app enabled</strong><small>Sign-in and synced farm data require a verified six-digit authenticator code.</small></div></div>
+              <p className="security-help">Keep access to your authenticator app. If you lose your device, use your Supabase project’s account recovery process to restore access.</p>
             </section>
           )}
 
