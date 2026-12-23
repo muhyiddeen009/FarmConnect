@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { createClient } from "../../../lib/supabase/server";
 
 type ChatMessage = {
   role: "user" | "assistant";
@@ -20,6 +21,15 @@ function isChatMessage(value: unknown): value is ChatMessage {
 }
 
 export async function POST(request: Request) {
+  const supabase = await createClient();
+  if (!supabase) {
+    return NextResponse.json({ error: "FarmConnect sync is not configured. Set up Supabase before using the farm assistant." }, { status: 503 });
+  }
+  const { data: authData, error: authError } = await supabase.auth.getUser();
+  if (authError || !authData.user) {
+    return NextResponse.json({ error: "Sign in to use the farm assistant." }, { status: 401 });
+  }
+
   let body: unknown;
   try {
     body = await request.json();
@@ -30,13 +40,18 @@ export async function POST(request: Request) {
   if (!isRecord(body) || !Array.isArray(body.messages) || !body.messages.every(isChatMessage) || body.messages.length < 1 || body.messages.length > 8) {
     return NextResponse.json({ error: "Send between 1 and 8 valid chat messages." }, { status: 400 });
   }
-  if (typeof body.farmContext !== "string" || body.farmContext.length > 12000) {
-    return NextResponse.json({ error: "Farm context is missing or too large." }, { status: 400 });
-  }
-
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) {
     return NextResponse.json({ error: "OpenAI is not configured. Add OPENAI_API_KEY to your local .env.local file and restart the app." }, { status: 503 });
+  }
+
+  const { data: workspace, error: workspaceError } = await supabase
+    .from("farm_workspaces")
+    .select("data")
+    .eq("user_id", authData.user.id)
+    .maybeSingle();
+  if (workspaceError) {
+    return NextResponse.json({ error: "Could not load your farm data for the assistant." }, { status: 500 });
   }
 
   const model = process.env.OPENAI_MODEL || "gpt-4o-mini";
@@ -58,7 +73,7 @@ export async function POST(request: Request) {
           },
           {
             role: "user",
-            content: `Farm context (JSON data):\n${body.farmContext}`,
+            content: `Farm context (JSON data):\n${JSON.stringify(workspace?.data ?? {})}`,
           },
           ...body.messages.map((message) => ({
             role: message.role,

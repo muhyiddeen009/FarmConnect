@@ -1,6 +1,8 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import type { User } from "@supabase/supabase-js";
+import { createClient as createSupabaseClient } from "../../lib/supabase/client";
 
 type Crop = {
   id: string;
@@ -114,10 +116,19 @@ function displayDate(date: string) {
 }
 
 export default function FarmerWorkspace() {
+  const supabase = useMemo(() => createSupabaseClient(), []);
   const [activeTab, setActiveTab] = useState<Tab>("Overview");
   const [data, setData] = useState<WorkspaceData>(startingData);
   const [ready, setReady] = useState(false);
   const [storageNotice, setStorageNotice] = useState("");
+  const [user, setUser] = useState<User | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [authMode, setAuthMode] = useState<"sign-in" | "sign-up">("sign-in");
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [authMessage, setAuthMessage] = useState("");
+  const [authError, setAuthError] = useState("");
+  const [syncStatus, setSyncStatus] = useState<"loading" | "saving" | "synced" | "error" | "local">("loading");
   const [showCropForm, setShowCropForm] = useState(false);
   const [showStockForm, setShowStockForm] = useState(false);
   const [cropForm, setCropForm] = useState({ name: "", field: "", area: "", harvestDate: "" });
@@ -129,30 +140,167 @@ export default function FarmerWorkspace() {
   const chatEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(storageKey);
-      if (saved) {
-        const parsed: unknown = JSON.parse(saved);
-        if (isWorkspaceData(parsed)) {
-          setData(parsed);
-        } else {
-          setStorageNotice("Saved workspace data could not be read. Showing the demo workspace instead.");
+    if (!supabase) {
+      try {
+        const saved = window.localStorage.getItem(storageKey);
+        if (saved) {
+          const parsed: unknown = JSON.parse(saved);
+          if (isWorkspaceData(parsed)) {
+            setData(parsed);
+          } else {
+            setStorageNotice("Saved workspace data could not be read. Showing the demo workspace instead.");
+          }
         }
+      } catch {
+        setStorageNotice("Browser storage is unavailable. Changes will only last for this visit.");
       }
-    } catch {
-      setStorageNotice("Browser storage is unavailable. Changes will only last for this visit.");
+      setSyncStatus("local");
+      setReady(true);
+      setAuthLoading(false);
+      return;
     }
-    setReady(true);
-  }, []);
+
+    let active = true;
+    supabase.auth.getSession().then(({ data: sessionData, error }) => {
+      if (!active) return;
+      if (error) {
+        setAuthError("Could not check your sign-in session. Please refresh and try again.");
+      }
+      setUser(sessionData.session?.user ?? null);
+      setAuthLoading(false);
+    });
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!active) return;
+      setUser(session?.user ?? null);
+      if (event === "SIGNED_IN" || event === "SIGNED_OUT") {
+        setReady(false);
+        setSyncStatus("loading");
+        setStorageNotice("");
+        setAuthError("");
+        setAuthMessage("");
+      }
+    });
+
+    return () => {
+      active = false;
+      authListener.subscription.unsubscribe();
+    };
+  }, [supabase]);
+
+  useEffect(() => {
+    const client = supabase;
+    if (!client || !user) return;
+    let active = true;
+    setReady(false);
+    setSyncStatus("loading");
+
+    async function loadWorkspace(client: NonNullable<typeof supabase>, currentUser: User) {
+      const { data: row, error } = await client
+        .from("farm_workspaces")
+        .select("data")
+        .eq("user_id", currentUser.id)
+        .maybeSingle();
+
+      if (!active) return;
+      if (error) {
+        setStorageNotice(`Could not load your synced farm data: ${error.message}`);
+        setSyncStatus("error");
+        return;
+      }
+
+      if (row && isWorkspaceData(row.data)) {
+        setData(row.data);
+      } else {
+        let initialData = startingData;
+        try {
+          const saved = window.localStorage.getItem(storageKey);
+          if (saved) {
+            const parsed: unknown = JSON.parse(saved);
+            if (isWorkspaceData(parsed)) initialData = parsed;
+          }
+        } catch {
+          setStorageNotice("Could not import this browser's saved demo data; starting with sample workspace data.");
+        }
+
+        const { error: saveError } = await client
+          .from("farm_workspaces")
+          .upsert({ user_id: currentUser.id, data: initialData, updated_at: new Date().toISOString() });
+        if (!active) return;
+        if (saveError) {
+          setStorageNotice(`Could not initialize your synced farm data: ${saveError.message}`);
+          setSyncStatus("error");
+          return;
+        }
+        setData(initialData);
+      }
+
+      try {
+        window.localStorage.removeItem(storageKey);
+      } catch {
+        setStorageNotice("Your cloud workspace is ready, but old browser demo data could not be cleared.");
+      }
+      setReady(true);
+      setSyncStatus("synced");
+      channel = client
+        .channel(`farm-workspace-${currentUser.id}`)
+        .on(
+          "postgres_changes",
+          { event: "UPDATE", schema: "public", table: "farm_workspaces", filter: `user_id=eq.${currentUser.id}` },
+          (payload) => {
+            const updated = payload.new as { data?: unknown };
+            if (isWorkspaceData(updated.data)) {
+              const nextData = updated.data;
+              setData((current) => JSON.stringify(current) === JSON.stringify(nextData) ? current : nextData);
+              setSyncStatus("synced");
+            }
+          },
+        )
+        .subscribe((status) => {
+          if (!active) return;
+          if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+            setStorageNotice("Live sync connection was interrupted. Changes will still be saved when the connection returns.");
+          }
+        });
+
+    }
+
+    let channel: ReturnType<NonNullable<typeof supabase>["channel"]> | undefined;
+    void loadWorkspace(client, user);
+
+    return () => {
+      active = false;
+      if (channel) void client.removeChannel(channel);
+    };
+  }, [supabase, user]);
 
   useEffect(() => {
     if (!ready) return;
-    try {
-      window.localStorage.setItem(storageKey, JSON.stringify(data));
-    } catch {
-      setStorageNotice("Changes could not be saved in this browser.");
+    if (!supabase || !user) {
+      try {
+        window.localStorage.setItem(storageKey, JSON.stringify(data));
+      } catch {
+        setStorageNotice("Changes could not be saved in this browser.");
+      }
+      return;
     }
-  }, [data, ready]);
+
+    const timeout = window.setTimeout(async () => {
+      setSyncStatus("saving");
+      const { error } = await supabase
+        .from("farm_workspaces")
+        .upsert({ user_id: user.id, data, updated_at: new Date().toISOString() });
+      if (error) {
+        setStorageNotice(`Could not sync your changes: ${error.message}`);
+        setSyncStatus("error");
+      } else {
+        setStorageNotice("");
+        setSyncStatus("synced");
+      }
+    }, 500);
+
+    return () => window.clearTimeout(timeout);
+  }, [data, ready, supabase, user]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -221,6 +369,28 @@ export default function FarmerWorkspace() {
     }));
   }
 
+  async function submitAuth(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!supabase) return;
+    setAuthError("");
+    setAuthMessage("");
+    const result = authMode === "sign-in"
+      ? await supabase.auth.signInWithPassword({ email: authEmail.trim(), password: authPassword })
+      : await supabase.auth.signUp({ email: authEmail.trim(), password: authPassword });
+
+    if (result.error) {
+      setAuthError(result.error.message);
+    } else if (authMode === "sign-up" && !result.data.session) {
+      setAuthMessage("Account created. Check your email to confirm your address, then sign in.");
+    }
+  }
+
+  async function signOut() {
+    if (!supabase) return;
+    const { error } = await supabase.auth.signOut();
+    if (error) setAuthError(`Could not sign out: ${error.message}`);
+  }
+
   async function askAssistant(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const question = chatInput.trim();
@@ -238,11 +408,6 @@ export default function FarmerWorkspace() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           messages: nextMessages.slice(-8),
-          farmContext: JSON.stringify({
-            crops: data.crops.map(({ name, field, area, stage, harvestDate }) => ({ name, field, area, stage, harvestDate })),
-            inventory: data.inventory.map(({ name, quantity, unit, reorderAt, price }) => ({ name, quantity, unit, reorderAt, price })),
-            orders: data.orders.map(({ produce, quantity, unit, status, total }) => ({ produce, quantity, unit, status, total })),
-          }),
         }),
       });
       const result: unknown = await response.json();
@@ -260,6 +425,38 @@ export default function FarmerWorkspace() {
     } finally {
       setAssistantLoading(false);
     }
+  }
+
+  if (authLoading) {
+    return <main className="farmer-auth-page"><section className="farmer-auth-card"><span className="brand-mark" aria-hidden="true">f</span><p>Checking your FarmConnect session…</p></section></main>;
+  }
+
+  if (supabase && !user) {
+    return (
+      <main className="farmer-auth-page">
+        <section className="farmer-auth-card">
+          <a className="brand farmer-auth-brand" href="/"><span className="brand-mark" aria-hidden="true">f</span><span>farm<span className="brand-light">connect</span></span></a>
+          <div className="eyebrow"><span className="eyebrow-dot" /> FARMER WORKSPACE</div>
+          <h1>{authMode === "sign-in" ? "Welcome back." : "Create your farmer account."}</h1>
+          <p className="farmer-auth-copy">Sign in to sync your crops, inventory, and orders across your devices.</p>
+          <form className="farmer-auth-form" onSubmit={submitAuth}>
+            <label>Email address<input required type="email" autoComplete="email" value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} /></label>
+            <label>Password<input required type="password" minLength={8} autoComplete={authMode === "sign-in" ? "current-password" : "new-password"} value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} /></label>
+            {authError && <p className="farmer-auth-error" role="alert">{authError}</p>}
+            {authMessage && <p className="farmer-auth-message" role="status">{authMessage}</p>}
+            <button className="farmer-action" type="submit">{authMode === "sign-in" ? "Sign in" : "Create account"}</button>
+          </form>
+          <button className="farmer-auth-switch" onClick={() => { setAuthMode(authMode === "sign-in" ? "sign-up" : "sign-in"); setAuthError(""); setAuthMessage(""); }}>
+            {authMode === "sign-in" ? "New to FarmConnect? Create an account" : "Already have an account? Sign in"}
+          </button>
+          <a className="farmer-auth-back" href="/">← Back to marketplace</a>
+        </section>
+      </main>
+    );
+  }
+
+  if (supabase && user && !ready) {
+    return <main className="farmer-auth-page"><section className="farmer-auth-card"><span className="brand-mark" aria-hidden="true">f</span><p>Loading your synced farm workspace…</p>{storageNotice && <p className="farmer-auth-error" role="alert">{storageNotice}</p>}</section></main>;
   }
 
   return (
@@ -284,8 +481,8 @@ export default function FarmerWorkspace() {
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <span className="farm-avatar" aria-hidden="true">AK</span>
-          <span><strong>Amara Kamau</strong><small>Green Valley Farm</small></span>
+          <span className="farm-avatar" aria-hidden="true">{user?.email?.slice(0, 2).toUpperCase() ?? "AK"}</span>
+          <span><strong>{user?.email ?? "Demo farmer"}</strong><small>{supabase ? "Synced farm account" : "Local demo workspace"}</small></span>
         </div>
       </aside>
 
@@ -295,7 +492,11 @@ export default function FarmerWorkspace() {
             <a className="brand" href="/"><span className="brand-mark" aria-hidden="true">f</span><span>farm<span className="brand-light">connect</span></span></a>
           </div>
           <div className="farmer-breadcrumb"><a href="/">Marketplace</a><span>/</span><strong>Farmer workspace</strong></div>
-          <a className="farmer-market-link" href="/">View marketplace <span aria-hidden="true">↗</span></a>
+          <div className="farmer-account-actions">
+            <span className={`sync-indicator sync-${syncStatus}`}><i />{syncStatus === "local" ? "Saved on this device" : syncStatus === "saving" ? "Syncing…" : syncStatus === "error" ? "Sync issue" : "Synced"}</span>
+            {user && <button className="farmer-signout" onClick={signOut}>Sign out</button>}
+            <a className="farmer-market-link" href="/">Marketplace <span aria-hidden="true">↗</span></a>
+          </div>
         </header>
 
         <div className="farmer-content">
@@ -305,7 +506,7 @@ export default function FarmerWorkspace() {
               <h1>{activeTab === "Overview" ? "Welcome back, Amara." : activeTab}</h1>
               <p>Keep your crops, stock, and customer orders moving forward.</p>
             </div>
-            <span className="demo-pill"><span /> Demo workspace · saved in this browser</span>
+            <span className="demo-pill"><span /> {supabase && user ? "Private account · synced across devices" : "Demo workspace · saved in this browser"}</span>
           </div>
           {storageNotice && <p className="storage-notice" role="status">{storageNotice}</p>}
 

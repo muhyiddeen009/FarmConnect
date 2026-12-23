@@ -4,23 +4,35 @@ A responsive first version of FarmConnect: a welcoming website connecting local 
 
 ## Run locally
 
-Requirements: Node.js 18.17 or newer and an OpenAI API key to use the AI farm assistant.
+Requirements: Node.js 20 or newer, a Supabase project for accounts and synced data, and an OpenAI API key for the AI farm assistant.
 
 ```bash
 npm install
 cp .env.example .env.local
-# Edit .env.local and replace the placeholder with your OpenAI API key.
+# Fill in .env.local with your Supabase URL/key and OpenAI API key.
 npm run dev
 ```
 
+On Windows PowerShell, use `Copy-Item .env.example .env.local` instead of `cp`.
+
 Open [http://localhost:3000](http://localhost:3000).
 
-The assistant is available in the farmer workspace under **AI assistant**. Its API key is read only by the server; never put it in client-side code or commit `.env.local`. OpenAI may charge for API usage. This MVP has no account authentication or production-grade rate limiting, so do not expose the assistant publicly until those protections are added.
+### Supabase setup
+
+1. Create a Supabase project and copy its project URL and publishable (or legacy anon) key into `.env.local`.
+2. Open the Supabase SQL Editor and run [`supabase/schema.sql`](supabase/schema.sql) to create the private workspace table and row-level security policies.
+3. Enable **Realtime** for the `farm_workspaces` table if the project does not enable it through the schema script.
+4. Configure email authentication in Supabase. Email confirmation may be enabled; in that case, confirm your address before signing in.
+5. Restart the Next.js server after changing `.env.local`, then open `/farmer` and create an account.
+
+The authenticated workspace is saved in Supabase and updates live across signed-in devices. Supabase row-level security restricts each account to its own workspace. Without Supabase environment variables, the app remains in local demo mode and does not sync. The first signed-in account may import existing browser demo data once.
+
+The AI assistant is available in the farmer workspace under **AI assistant** and uses the signed-in farmer's database workspace. Its OpenAI API key is read only by the server; never put it in client-side code or commit `.env.local`. OpenAI may charge for API usage. Add production-grade rate limiting and appropriate account protections before exposing this MVP publicly.
 
 ## Notes
 
 - This is a frontend-first MVP; listings and prices are sample content, not live market data.
-- The farmer workspace uses demo data saved in the current browser. It has no user accounts, shared database, or live marketplace/order integration yet.
-- Questions are sent to OpenAI with the current crop, inventory, and order summaries to provide farm-specific responses.
+- Marketplace listings and prices are still sample content and are not connected to farmer inventory or orders.
+- The AI assistant sends the signed-in account's workspace data to OpenAI when answering questions.
 - Contact and enquiry actions open an email draft to `hello@farmconnect.ke`; replace this with the project's real contact address before launch.
 - Product and hero photography currently loads from Unsplash.
