@@ -7,7 +7,7 @@ export async function createClient() {
 
   if (!url || !key) return null;
 
-  const cookieStore = cookies();
+  const cookieStore = await cookies();
 
   return createServerClient(url, key, {
     cookies: {

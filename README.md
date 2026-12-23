@@ -29,6 +29,15 @@ The authenticated workspace is saved in Supabase and updates live across signed-
 
 The AI assistant is available in the farmer workspace under **AI assistant** and uses the signed-in farmer's database workspace. Its OpenAI API key is read only by the server; never put it in client-side code or commit `.env.local`. OpenAI may charge for API usage. Add production-grade rate limiting and appropriate account protections before exposing this MVP publicly.
 
+### Deploy from GitHub with Vercel
+
+1. Push or merge the FarmConnect branch to GitHub. In Vercel, choose **Add New → Project**, import `muhyiddeen009/FarmConnect`, and select the branch containing the current app (`copilot/ai-farm-assistant`, unless it has been merged to `main`).
+2. In Vercel project settings, add `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `OPENAI_API_KEY`. Optionally add `OPENAI_MODEL` (defaults to `gpt-4o-mini`). Add them for Production and Preview as appropriate; never add a secret to a `NEXT_PUBLIC_` variable.
+3. Deploy with Vercel's detected Next.js settings. In Supabase Authentication URL Configuration, set the Site URL to the deployed domain and add the Vercel preview URLs if you use previews.
+4. Open the deployed `/farmer` page and create an account. The Supabase schema from the setup above must be installed before workspace sync will work.
+
+Vercel automatically builds future pushes to the connected branch. GitHub Pages cannot run this app's server routes, authentication middleware, or AI API.
+
 ## Notes
 
 - This is a frontend-first MVP; listings and prices are sample content, not live market data.
