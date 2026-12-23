@@ -105,6 +105,7 @@ export default function Home() {
           <a href="#marketplace" onClick={() => setMenuOpen(false)}>Marketplace</a>
           <a href="#how-it-works" onClick={() => setMenuOpen(false)}>How it works</a>
           <a href="#community" onClick={() => setMenuOpen(false)}>Our community</a>
+          <a href="/farmer" onClick={() => setMenuOpen(false)}>Farmer workspace</a>
         </nav>
         <a className="button button-dark header-cta" href="mailto:hello@farmconnect.ke?subject=Join%20FarmConnect">Join FarmConnect <span aria-hidden="true">↗</span></a>
       </header>
