@@ -10,7 +10,6 @@ const { askAgronomist } = require('./ai/route');
 
 const app = express();
 
-// Trust proxy headers on Render
 app.set('trust proxy', 1);
 
 app.use(express.json());
@@ -23,7 +22,7 @@ app.use(session({
     saveUninitialized: false,
     cookie: {
         httpOnly: true,
-        maxAge: 1000 * 60 * 60 * 24 // 24 hours
+        maxAge: 1000 * 60 * 60 * 24
     }
 }));
 
@@ -48,7 +47,7 @@ function requireAuth(req, res, next) {
     next();
 }
 
-// Memory Storage for Permanent Supabase Storage Uploads (Max 5MB, Images Only)
+// Memory Storage for Supabase Storage Uploads
 const upload = multer({
     storage: multer.memoryStorage(),
     limits: { fileSize: 5 * 1024 * 1024 },
@@ -197,7 +196,7 @@ app.get('/home', requireAuth, async (req, res) => {
     }
 });
 
-// 6. Post New Produce with Supabase Cloud Storage Upload
+// 6. Post New Produce with Supabase Storage Upload
 app.post('/add-produce', requireAuth, upload.single('produce_image'), async (req, res) => {
     try {
         const owner_username = req.session.username;
@@ -346,7 +345,9 @@ app.post('/ask-ai', requireAuth, aiLimiter, async (req, res) => {
     }
 });
 
-const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => {
-    console.log(`Server listening on port ${PORT}`);
-});
+// 11. Pan-African Community Interaction Hub
+app.get('/community', requireAuth, async (req, res) => {
+    try {
+        const selectedTopic = req.query.topic || '';
+        let query = supabase
+            .from('community_posts')
