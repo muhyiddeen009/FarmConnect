@@ -21,7 +21,8 @@
             <span class="brand-pill">Farmer Studio • @<%= username %></span>
         </div>
         <nav class="nav-links">
-            <a href="/home" class="nav-btn">🌍 Public Marketplace</a>
+            <a href="/home" class="nav-btn">🌍 Marketplace</a>
+            <a href="/community" class="nav-btn">💬 Community</a>
             <a href="/about" class="nav-btn">About</a>
             <a href="/logout" class="nav-btn">Log Out</a>
         </nav>
@@ -31,7 +32,7 @@
         <div class="hero-inner">
             <div>
                 <h2>Welcome back, <%= username %></h2>
-                <p>Manage harvests, update prices & stock in real time, and plan with your AI Agronomist.</p>
+                <p>Manage harvests, update prices &amp; stock in real time, and plan with your AI Agronomist.</p>
             </div>
             <div class="brand-pill" style="font-size:0.95rem; padding:0.5rem 1rem;">
                 📦 Active Listings: <strong><%= myListings.length %></strong>
@@ -79,7 +80,7 @@
             <section class="card">
                 <div class="card-header">
                     <div class="card-icon">🌱</div>
-                    <h3>AI Agronomist & Harvest Planner</h3>
+                    <h3>AI Agronomist &amp; Harvest Planner</h3>
                 </div>
                 <form action="/farmer-ask-ai" method="POST">
                     <input type="text" name="country" placeholder="Your Country / Region (e.g., Yola, Nigeria)" required>
