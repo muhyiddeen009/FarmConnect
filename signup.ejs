@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign Up — FarmConnect Africa</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%23064e3b'/%3E%3Ccircle cx='27' cy='13' r='5' fill='%23f59e0b'/%3E%3Cpath d='M11 28C11 19.5 18 13 27 13C27 21.5 20 28 11 28Z' fill='%2310b981'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+    <div class="auth-card">
+        <div class="brand-header">
+            <div style="display:flex; justify-content:center; margin-bottom:0.65rem;">
+                <svg width="52" height="52" viewBox="0 0 40 40" fill="none" xmlns="http://w3.org" aria-hidden="true">
+                    <rect width="40" height="40" rx="12" fill="#064e3b"/>
+                    <circle cx="27" cy="13" r="5" fill="#f59e0b"/>
+                    <path d="M11 28C11 19.5 18 13 27 13C27 21.5 20 28 11 28Z" fill="#10b981"/>
+                    <path d="M11 28C15.5 23.5 20.5 19.5 27 13" stroke="#064e3b" stroke-width="2.2" stroke-linecap="round"/>
+                </svg>
+            </div>
+            <span class="brand-badge">Join African Growers & Buyers</span>
+            <h1>FarmConnect</h1>
+            <p>Create your account to trade & plan harvests</p>
+        </div>
+
+        <form action="/signup" method="POST">
+            <div class="form-group">
+                <label for="username">Username</label>
+                <input type="text" id="username" name="username" placeholder="Choose a username" required autocomplete="off">
+            </div>
+
+            <div class="form-group">
+                <label for="password">Password</label>
+                <input type="password" id="password" name="password" placeholder="Create a strong password" required>
+            </div>
+
+            <div class="form-group">
+                <label for="role">I am joining as a:</label>
+                <select id="role" name="role" required style="width:100%; padding:0.8rem; border-radius:10px; border:1.5px solid #e7e5e4; background:#fcfcfb;">
+                    <option value="farmer">🚜 Farmer / Grower (Sell Produce & Use AI)</option>
+                    <option value="buyer">🛒 Buyer / Trader (Browse & Buy Produce)</option>
+                </select>
+            </div>
+
+            <button type="submit" class="submit-btn">Create Account</button>
+        </form>
+
+        <div class="auth-footer">
+            Already have an account? <a href="/">Log in here</a>
+        </div>
+    </div>
+
+</body>
+</html>

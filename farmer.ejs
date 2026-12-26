@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Farmer Studio — FarmConnect Africa</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%23064e3b'/%3E%3Ccircle cx='27' cy='13' r='5' fill='%23f59e0b'/%3E%3Cpath d='M11 28C11 19.5 18 13 27 13C27 21.5 20 28 11 28Z' fill='%2310b981'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="/home.css">
+</head>
+<body>
+
+    <header class="navbar">
+        <div class="brand">
+            <svg width="36" height="36" viewBox="0 0 40 40" fill="none" xmlns="http://w3.org" aria-hidden="true">
+                <rect width="40" height="40" rx="10" fill="#fef3c7" fill-opacity="0.18"/>
+                <circle cx="27" cy="13" r="5" fill="#fbbf24"/>
+                <path d="M11 28C11 19.5 18 13 27 13C27 21.5 20 28 11 28Z" fill="#34d399"/>
+                <path d="M11 28C15.5 23.5 20.5 19.5 27 13" stroke="#064e3b" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>
+            <h1>FarmConnect</h1>
+            <span class="brand-pill">Farmer Studio • @<%= username %></span>
+        </div>
+        <nav class="nav-links">
+            <a href="/home" class="nav-btn">🌍 Public Marketplace</a>
+            <a href="/about" class="nav-btn">About</a>
+            <a href="/logout" class="nav-btn">Log Out</a>
+        </nav>
+    </header>
+
+    <section class="hero-strip">
+        <div class="hero-inner">
+            <div>
+                <h2>Welcome back, <%= username %></h2>
+                <p>Manage harvests, update prices & stock in real time, and plan with your AI Agronomist.</p>
+            </div>
+            <div class="brand-pill" style="font-size:0.95rem; padding:0.5rem 1rem;">
+                📦 Active Listings: <strong><%= myListings.length %></strong>
+            </div>
+        </div>
+    </section>
+
+    <main class="container">
+        <div>
+            <section class="card">
+                <div class="card-header">
+                    <div class="card-icon">🌾</div>
+                    <h3>Add New Harvest Listing</h3>
+                </div>
+                <form action="/add-produce" method="POST" enctype="multipart/form-data" class="form-grid">
+                    <input type="text" name="farmer_name" placeholder="Farm / Business Name" required>
+                    <input type="text" name="item_name" placeholder="Crop / Livestock (e.g., Maize)" required>
+                    <input type="text" name="category" placeholder="Category (Grains, Tubers)" required>
+                    <input type="text" name="quantity" placeholder="Quantity (e.g., 50 Bags)" required>
+                    <input type="number" name="price" placeholder="Price" required>
+                    <select name="currency">
+                        <option value="NGN">NGN (₦)</option>
+                        <option value="GHS">GHS (₵)</option>
+                        <option value="KES">KES (KSh)</option>
+                        <option value="ZAR">ZAR (R)</option>
+                        <option value="UGX">UGX (USh)</option>
+                        <option value="TZS">TZS (TSh)</option>
+                        <option value="USD">USD ($)</option>
+                    </select>
+                    <input type="text" name="country" placeholder="Country (e.g., Nigeria)" required>
+                    <input type="text" name="city_region" placeholder="City / State (e.g., Yola)" required>
+                    <input type="text" name="whatsapp_phone" class="full-width" placeholder="WhatsApp with country code (e.g., 2348012345678)" required>
+
+                    <div class="full-width">
+                        <label style="display:block; font-size:0.85rem; font-weight:600; margin-bottom:0.35rem; color:#57534e;">
+                            📸 Upload Harvest Photo (Optional)
+                        </label>
+                        <input type="file" name="produce_image" accept="image/*">
+                    </div>
+
+                    <button type="submit" class="btn-primary btn-gold full-width">Publish Harvest</button>
+                </form>
+            </section>
+
+            <section class="card">
+                <div class="card-header">
+                    <div class="card-icon">🌱</div>
+                    <h3>AI Agronomist & Harvest Planner</h3>
+                </div>
+                <form action="/farmer-ask-ai" method="POST">
+                    <input type="text" name="country" placeholder="Your Country / Region (e.g., Yola, Nigeria)" required>
+                    <textarea name="question" placeholder="Ask about planting schedules, storage, or pricing your current inventory..." required></textarea>
+                    <button type="submit" class="btn-primary">Ask AI Advisor</button>
+                </form>
+
+                <% if (aiAnswer) { %>
+                    <div class="ai-response">
+                        <strong>AI Recommendation</strong>
+                        <%= aiAnswer %>
+                    </div>
+                <% } %>
+            </section>
+        </div>
+
+        <div>
+            <section class="card">
+                <div class="card-header">
+                    <div class="card-icon">📋</div>
+                    <h3>My Harvest Inventory</h3>
+                </div>
+
+                <% if (myListings.length === 0) { %>
+                    <div class="empty-state">
+                        <p>You haven't posted any produce yet. Use the form on the left to add your first harvest!</p>
+                    </div>
+                <% } else { %>
+                    <div class="listings-grid">
+                        <% myListings.forEach(item => { %>
+                            <div class="produce-card">
+                                <div>
+                                    <% if (item.image_url) { %>
+                                        <img src="<%= item.image_url %>" alt="<%= item.item_name %>" style="width:100%; height:170px; object-fit:cover; border-radius:10px; margin-bottom:0.85rem;">
+                                    <% } %>
+                                    <span class="badge"><%= item.category %></span>
+                                    <div class="produce-title"><%= item.item_name %></div>
+                                    <div class="produce-price"><%= item.currency %> <%= Number(item.price).toLocaleString() %></div>
+                                    <div class="produce-meta">
+                                        <span>📦 Stock: <strong><%= item.quantity %></strong></span>
+                                        <span>📍 <%= item.city_region %>, <%= item.country %></span>
+                                        <span>📱 <%= item.whatsapp_phone %></span>
+                                    </div>
+                                </div>
+
+                                <form action="/edit-produce/<%= item.id %>" method="POST" style="margin-top:0.5rem; padding-top:0.65rem; border-top:1px solid #e7e5e4;">
+                                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.4rem; margin-bottom:0.45rem;">
+                                        <input type="number" name="price" value="<%= item.price %>" placeholder="New Price" required style="margin-bottom:0; padding:0.45rem 0.6rem; font-size:0.85rem;">
+                                        <input type="text" name="quantity" value="<%= item.quantity %>" placeholder="New Stock" required style="margin-bottom:0; padding:0.45rem 0.6rem; font-size:0.85rem;">
+                                    </div>
+                                    <button type="submit" class="btn-primary" style="padding:0.5rem; font-size:0.83rem;">
+                                        💾 Update Price / Stock
+                                    </button>
+                                </form>
+
+                                <form action="/delete-produce/<%= item.id %>" method="POST" style="margin-top:0.45rem;">
+                                    <button type="submit" style="background:#dc2626; padding:0.5rem; font-size:0.83rem;" class="btn-primary">
+                                        🗑️ Remove Listing
+                                    </button>
+                                </form>
+                            </div>
+                        <% }) %>
+                    </div>
+                <% } %>
+            </section>
+        </div>
+    </main>
+
+</body>
+</html>

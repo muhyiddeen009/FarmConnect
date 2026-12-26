@@ -1,0 +1,23 @@
+{
+  "name": "farmconnect",
+  "version": "1.0.0",
+  "description": "Pan-African Agricultural Marketplace & AI Farm Planner",
+  "main": "user_login/src/index.js",
+  "scripts": {
+    "start": "node user_login/src/index.js",
+    "dev": "nodemon user_login/src/index.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.1",
+    "bcrypt": "^5.1.1",
+    "dotenv": "^16.4.7",
+    "ejs": "^3.1.10",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "express-session": "^1.18.1",
+    "multer": "^1.4.5-lts.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.9"
+  }
+}

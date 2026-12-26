@@ -1,0 +1,418 @@
+@import url('https://googleapis.com');
+
+:root {
+  --emerald-900: #064e3b;
+  --emerald-800: #065f46;
+  --emerald-700: #047857;
+  --emerald-50: #ecfdf5;
+  --terracotta: #c2410c;
+  --gold-500: #d97706;
+  --gold-100: #fef3c7;
+  --whatsapp: #16a34a;
+  --whatsapp-hover: #15803d;
+  --bg-cream: #faf9f6;
+  --surface: #ffffff;
+  --text-main: #1c1917;
+  --text-muted: #57534e;
+  --border: #e7e5e4;
+  --shadow-sm: 0 2px 8px rgba(28, 25, 23, 0.04);
+  --shadow-md: 0 10px 25px -5px rgba(6, 78, 59, 0.08), 0 4px 10px -2px rgba(28, 25, 23, 0.04);
+  --shadow-hover: 0 20px 30px -10px rgba(6, 78, 59, 0.14);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  background-color: var(--bg-cream);
+  background-image: radial-gradient(#d6d3d1 0.6px, transparent 0.6px);
+  background-size: 24px 24px;
+  color: var(--text-main);
+  line-height: 1.6;
+  min-height: 100vh;
+}
+
+/* Glassmorphic Top Navigation */
+.navbar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: rgba(6, 78, 59, 0.94);
+  backdrop-filter: blur(12px);
+  color: #ffffff;
+  padding: 1rem 2.5rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.brand h1 {
+  font-family: 'Fraunces', serif;
+  font-size: 1.55rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.brand-pill {
+  background: rgba(254, 243, 199, 0.16);
+  color: #fde68a;
+  border: 1px solid rgba(253, 230, 138, 0.3);
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.nav-links {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.nav-btn {
+  color: #ffffff;
+  text-decoration: none;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  padding: 0.5rem 1.1rem;
+  border-radius: 999px;
+  font-size: 0.88rem;
+  font-weight: 500;
+  transition: all 0.2s ease;
+}
+
+.nav-btn:hover {
+  background: rgba(255, 255, 255, 0.22);
+  transform: translateY(-1px);
+}
+
+/* Hero Banner */
+.hero-strip {
+  background: linear-gradient(120deg, var(--emerald-900) 0%, var(--emerald-800) 60%, #78350f 100%);
+  color: #ffffff;
+  padding: 2.25rem 2.5rem;
+  border-bottom: 3px solid var(--gold-500);
+}
+
+.hero-inner {
+  max-width: 1240px;
+  margin: 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.hero-inner h2 {
+  font-family: 'Fraunces', serif;
+  font-size: 1.85rem;
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+
+.hero-inner p {
+  color: #d1fae5;
+  font-size: 0.95rem;
+}
+
+/* Main Dashboard Grid */
+.container {
+  max-width: 1240px;
+  margin: 2.25rem auto;
+  padding: 0 1.5rem;
+  display: grid;
+  grid-template-columns: 420px 1fr;
+  gap: 2rem;
+  align-items: start;
+}
+
+@media (max-width: 980px) {
+  .container {
+    grid-template-columns: 1fr;
+  }
+  .navbar {
+    padding: 1rem 1.25rem;
+  }
+}
+
+/* Aesthetic Cards */
+.card {
+  background: var(--surface);
+  border-radius: 18px;
+  padding: 1.75rem;
+  box-shadow: var(--shadow-md);
+  border: 1px solid var(--border);
+  margin-bottom: 2rem;
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-bottom: 1.25rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.card-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--emerald-50);
+  color: var(--emerald-800);
+  display: grid;
+  place-items: center;
+  font-size: 1.15rem;
+}
+
+.card-header h3 {
+  font-family: 'Fraunces', serif;
+  font-size: 1.25rem;
+  color: var(--emerald-900);
+}
+
+/* Inputs & Form Layout */
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.85rem;
+}
+
+.full-width {
+  grid-column: 1 / -1;
+}
+
+input, select, textarea {
+  width: 100%;
+  padding: 0.78rem 1rem;
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 0.92rem;
+  color: var(--text-main);
+  background: #fcfcfb;
+  transition: all 0.2s ease;
+  margin-bottom: 0.85rem;
+}
+
+.form-grid input,
+.form-grid select {
+  margin-bottom: 0;
+}
+
+input:focus, select:focus, textarea:focus {
+  outline: none;
+  border-color: var(--emerald-700);
+  background: #ffffff;
+  box-shadow: 0 0 0 4px rgba(4, 120, 87, 0.1);
+}
+
+textarea {
+  min-height: 105px;
+  resize: vertical;
+}
+
+/* Primary Buttons */
+.btn-primary {
+  width: 100%;
+  padding: 0.85rem 1.4rem;
+  border: none;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--emerald-800), var(--emerald-900));
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(6, 78, 59, 0.22);
+  transition: all 0.2s ease;
+}
+
+.btn-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(6, 78, 59, 0.3);
+}
+
+.btn-gold {
+  background: linear-gradient(135deg, var(--gold-500), var(--terracotta));
+  box-shadow: 0 4px 12px rgba(194, 65, 12, 0.22);
+}
+
+.btn-gold:hover {
+  box-shadow: 0 6px 18px rgba(194, 65, 12, 0.32);
+}
+
+/* AI Output Box */
+.ai-response {
+  margin-top: 1.35rem;
+  padding: 1.15rem 1.25rem;
+  background: linear-gradient(to bottom right, #ecfdf5, #f0fdf4);
+  border: 1px solid #a7f3d0;
+  border-left: 4px solid var(--emerald-700);
+  border-radius: 12px;
+  font-size: 0.93rem;
+  color: #064e3b;
+  white-space: pre-line;
+}
+
+.ai-response strong {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--emerald-700);
+}
+
+/* Filter Bar */
+.filter-bar {
+  display: flex;
+  gap: 0.65rem;
+  margin-bottom: 1.5rem;
+}
+
+.filter-bar input {
+  margin-bottom: 0;
+  flex: 1;
+}
+
+.filter-bar button {
+  width: auto;
+  padding: 0.75rem 1.35rem;
+}
+
+.reset-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 1rem;
+  border-radius: 10px;
+  border: 1.5px solid var(--border);
+  color: var(--text-muted);
+  text-decoration: none;
+  font-size: 0.9rem;
+  font-weight: 500;
+  transition: all 0.2s;
+}
+
+.reset-link:hover {
+  background: #f5f5f4;
+  color: var(--text-main);
+}
+
+/* Produce Cards */
+.listings-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 1.25rem;
+}
+
+.produce-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 1.35rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-shadow: var(--shadow-sm);
+  transition: all 0.25s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.produce-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, var(--emerald-700), var(--gold-500));
+}
+
+.produce-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-hover);
+  border-color: #d6d3d1;
+}
+
+.badge {
+  display: inline-block;
+  background: var(--gold-100);
+  color: #92400e;
+  font-size: 0.73rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  margin-bottom: 0.65rem;
+}
+
+.produce-title {
+  font-family: 'Fraunces', serif;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.produce-price {
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: var(--emerald-800);
+  margin: 0.45rem 0 0.85rem;
+}
+
+.produce-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  padding-top: 0.75rem;
+  border-top: 1px dashed var(--border);
+  margin-bottom: 1.15rem;
+}
+
+.whatsapp-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  background: var(--whatsapp);
+  color: #ffffff;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 0.9rem;
+  padding: 0.72rem;
+  border-radius: 10px;
+  transition: background 0.2s ease;
+}
+
+.whatsapp-btn:hover {
+  background: var(--whatsapp-hover);
+}
+
+.empty-state {
+  text-align: center;
+  padding: 3.5rem 1.5rem;
+  background: #fcfcfb;
+  border: 1.5px dashed #d6d3d1;
+  border-radius: 14px;
+  color: var(--text-muted);
+}
+
